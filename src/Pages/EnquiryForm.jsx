@@ -72,12 +72,53 @@ const EnquiryForm = ({ indentItem = null, onClose, onSuccess }) => {
 
           const getIndex = (headerName) => headers.findIndex(h => h === headerName);
 
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+
           const processedData = dataFromRow7
-            .filter(row => row[getIndex('Timestamp')])
+            .filter(row => {
+              const hasTimestamp = row[getIndex('Timestamp')];
+              if (!hasTimestamp) return false;
+
+              // Column G (index 6) is the comparison date
+              const comparisonDateRaw = row[6];
+              if (!comparisonDateRaw) return true; // Show if date is missing? Or hide? User said "if the date is past date... don't show". Assuming missing date is fine or check if it exists.
+
+              try {
+                let compDate;
+                if (typeof comparisonDateRaw === 'string') {
+                  // The user specified MM/DD/YYYY format (e.g., 2/25/2026)
+                  const parts = comparisonDateRaw.split(/[/.-]/);
+                  if (parts.length === 3) {
+                    const month = parseInt(parts[0], 10);
+                    const day = parseInt(parts[1], 10);
+                    const year = parseInt(parts[2], 10);
+
+                    if (year > 1000) {
+                      // format is MM/DD/YYYY
+                      compDate = new Date(year, month - 1, day);
+                    }
+                  }
+                }
+
+                if (!compDate || isNaN(compDate.getTime())) {
+                  compDate = new Date(comparisonDateRaw);
+                }
+
+                if (!isNaN(compDate.getTime())) {
+                  compDate.setHours(0, 0, 0, 0);
+                  return compDate >= today;
+                }
+              } catch (e) {
+                console.error('Error parsing date:', comparisonDateRaw, e);
+              }
+              return true; // Fallback to showing if parsing fails
+            })
             .map(row => ({
               indentNo: row[getIndex('Indent Number')],
               post: row[2] || '',
               department: row[17] || '',
+              comparisonDate: row[6]
             }));
 
           // Extract unique post options for the dropdown
